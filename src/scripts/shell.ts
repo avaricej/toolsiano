@@ -2,6 +2,7 @@ import { initOffline } from './offline.ts';
 import { t } from '../lib/i18n.ts';
 import { isDesktop } from '../lib/runtime.ts';
 import { bugReportUrl } from '../lib/feedback.ts';
+import { matchesSearch } from '../lib/search.ts';
 import { locale } from '../lib/i18n.ts';
 document.querySelectorAll<HTMLAnchorElement>('a[data-bug-report]').forEach(anchor => {
   anchor.href = bugReportUrl(anchor.dataset.version || '',
@@ -95,9 +96,7 @@ function filter() {
   document.querySelectorAll<HTMLElement>('.tool-card').forEach((card) => {
     const show =
       (category === t('Все инструменты') || card.dataset.category === category) &&
-      card.dataset
-        .search!.toLocaleLowerCase('ru')
-        .includes((search?.value || '').trim().toLocaleLowerCase('ru'));
+      matchesSearch(card.dataset.search || '', search?.value || '', card.dataset.searchTool);
     card.hidden = !show;
     if (show) count++;
   });

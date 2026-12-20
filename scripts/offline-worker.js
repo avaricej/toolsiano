@@ -2,6 +2,10 @@
 // RELEASE and ASSETS are prepended by scripts/finalize.mjs.
 const PREFIX = 'toolsiano-';
 const MARKER = '/__toolsiano_offline__';
+// The unprefixed pages redirect online. Save each actual page only once: a cached
+// response that followed a redirect cannot be used for a manual-redirect navigation.
+const resources = ASSETS.filter((path) => !path.endsWith('/') || /^\/(ru|en)\//.test(path));
+const paths = new Set(resources);
 let saving;
 self.addEventListener('install', (e) => e.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
@@ -26,15 +30,15 @@ async function saveCopy(port, reportProgress) {
   const cache = await caches.open(name);
   try {
     let done = 0;
-    for (let i = 0; i < ASSETS.length; i += 4) {
+    for (let i = 0; i < resources.length; i += 4) {
       const batch = await Promise.allSettled(
-        ASSETS.slice(i, i + 4).map(async (path) => {
-          const response = await fetch(path, { cache: 'reload' });
-          if (!response.ok || response.type === 'opaque')
+        resources.slice(i, i + 4).map(async (path) => {
+          const response = await fetch(path, { cache: 'reload', redirect: 'error' });
+          if (response.status !== 200 || response.type === 'opaque')
             throw new Error('OFFLINE_RESOURCE_FAILED');
           await cache.put(path, response);
           done++;
-          if (reportProgress) port?.postMessage({ progress: done, total: ASSETS.length });
+          if (reportProgress) port?.postMessage({ progress: done, total: resources.length });
         }),
       );
       if (batch.some((result) => result.status === 'rejected'))
@@ -43,7 +47,7 @@ async function saveCopy(port, reportProgress) {
     await cache.put(
       MARKER,
       new Response(
-        JSON.stringify({ release: RELEASE, savedAt: Date.now(), count: ASSETS.length }),
+        JSON.stringify({ release: RELEASE, savedAt: Date.now(), count: resources.length }),
         {
           headers: { 'Content-Type': 'application/json' },
         },
@@ -69,21 +73,55 @@ self.addEventListener('message', (e) => {
   });
   e.waitUntil(saving);
 });
+function pagePath(path) {
+  // Match the website's redirects only for pages present in this build. Query
+  // strings stay on the original network request and never become cache keys.
+  path = path.replace(/\/index\.html$/, '/');
+  if (!path.endsWith('/')) path += '/';
+  if (!/^\/(ru|en)\//.test(path)) {
+    path = path.replace(/^\/tools\//, '/');
+    if (path === '/compressor/') path = '/file-compressor/';
+    path = '/ru' + path;
+  }
+  return paths.has(path) ? path : undefined;
+}
+async function savedResponse(path) {
+  try {
+    const cache = await readyCache();
+    return await cache?.match(path);
+  } catch {
+    // Storage access can be revoked while the worker still controls an online tab.
+    return undefined;
+  }
+}
+async function networkFirst(request, path) {
+  let response;
+  try {
+    response = await fetch(request);
+    if (response.status < 500) return response;
+  } catch {
+    // No network. Try the last complete copy.
+  }
+  return (await savedResponse(path)) || response || Response.error();
+}
 self.addEventListener('fetch', (e) => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== self.location.origin || url.search) return;
-  if (!ASSETS.includes(url.pathname) && !url.pathname.startsWith('/_astro/')) return;
-  e.respondWith(
-    (async () => {
-      const cache = await readyCache();
-      if (e.request.mode === 'navigate') {
-        try {
-          return await fetch(e.request);
-        } catch {
-          return (await cache?.match(url.pathname)) || Response.error();
-        }
-      }
-      return (await cache?.match(url.pathname)) || fetch(e.request);
-    })(),
-  );
+  const request = e.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  const path = url.pathname;
+  if (request.mode === 'navigate') {
+    const page = pagePath(path);
+    if (page) {
+      e.respondWith(networkFirst(request, page));
+      return;
+    }
+  }
+  if (url.search) return;
+  if (path.startsWith('/_astro/')) {
+    // Hashed bundles from an earlier saved release can still be needed offline.
+    e.respondWith(savedResponse(path).then((copy) => copy || fetch(request)));
+  } else if (paths.has(path) && !path.endsWith('/')) {
+    // Scripts and other assets with stable URLs must reflect the live release.
+    e.respondWith(networkFirst(request, path));
+  }
 });

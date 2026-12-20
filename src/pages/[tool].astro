@@ -31,12 +31,23 @@ const guide = guides[tool.slug];
     <p>{tool.description}</p>
     <div class="privacy-strip">
       <Icon name="lock" size={14} />
-      Данные обрабатываются на этом устройстве<a href="/security/">Как это проверить</a>
+      Данные обрабатываются на этом устройстве<a href="/security/">Как защищены данные</a>
     </div>
   </section>
   <section class="workspace" data-tool={tool.slug} aria-label={tool.name}>
     <ToolUI slug={tool.slug} />
   </section>
+  <dialog id="language-dialog" aria-labelledby="language-title" aria-describedby="language-note">
+    <h2 id="language-title">Сменить язык?</h2>
+    <p id="language-note">
+      При смене языка инструмент откроется заново. Введённые данные и несохранённые результаты
+      будут потеряны. Исходные файлы останутся на устройстве.
+    </p>
+    <div class="actions">
+      <button class="button" type="button" id="language-stay" autofocus>Остаться</button>
+      <button class="button secondary" type="button" id="language-continue">Сменить язык</button>
+    </div>
+  </dialog>
   <div class="tool-docs">
     <section>
       <h2>Как пользоваться</h2>

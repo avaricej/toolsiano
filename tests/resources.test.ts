@@ -102,12 +102,10 @@ test('translations preserve dynamic values and handle empty final placeholders',
   );
 });
 test('domain default and explicit locale routes', () => {
-  assert.equal(defaultLanguage('toolsiano.com:4321'), 'en');
-  assert.equal(defaultLanguage('www.toolsiano.ru'), 'ru');
-  assert.equal(defaultLanguage('localhost:4321'), 'ru');
-  assert.deepEqual(routeRequest('/', 'toolsiano.com'), { status: 302, location: '/en/' });
-  assert.deepEqual(routeRequest('/pdf/', 'toolsiano.ru'), { status: 301, location: '/ru/pdf/' });
-  assert.equal(routeRequest('/ru/pdf/', 'toolsiano.com'), null);
-  assert.equal(routeRequest('/en/pdf/', 'toolsiano.ru'), null);
-  assert.deepEqual(routeRequest('/en/pomodoro/', 'toolsiano.com'), { status: 410 });
+  assert.equal(defaultLanguage, 'ru');
+  assert.deepEqual(routeRequest('/'), { status: 302, location: '/ru/' });
+  assert.deepEqual(routeRequest('/pdf/'), { status: 301, location: '/ru/pdf/' });
+  assert.equal(routeRequest('/ru/pdf/'), null);
+  assert.equal(routeRequest('/en/pdf/'), null);
+  assert.deepEqual(routeRequest('/en/pomodoro/'), { status: 410 });
 });

@@ -16,7 +16,7 @@ test('all indexable pages have unique metadata, static content and reciprocal la
   request,
 }) => {
   for (const lang of ['ru', 'en']) {
-    const origin = lang === 'ru' ? 'https://toolsiano.ru' : 'https://toolsiano.com';
+    const origin = 'https://toolsiano.ru';
     const titles = new Set(),
       descriptions = new Set();
     for (const route of routes) {
@@ -44,13 +44,25 @@ test('all indexable pages have unique metadata, static content and reciprocal la
       expect(document.querySelector('link[rel="canonical"]')!.getAttribute('href')).toBe(
         origin + url,
       );
+      const social = (key: string) =>
+        document.querySelector(`meta[property="og:${key}"]`)?.getAttribute('content');
+      expect(social('url')).toBe(origin + url);
+      expect(social('title')).toBe(title);
+      expect(social('description')).toBe(description);
+      expect(social('image')).toBe(origin + '/social/' + lang + '.png');
+      if (!route) {
+        const image = await request.get('/social/' + lang + '.png');
+        expect(image.status()).toBe(200);
+        const bytes = await image.body();
+        expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1200, 630]);
+      }
       for (const [other, host] of [
         ['ru', 'https://toolsiano.ru'],
-        ['en', 'https://toolsiano.com'],
-        ['x-default', 'https://toolsiano.com'],
+        ['en', 'https://toolsiano.ru'],
+        ['x-default', 'https://toolsiano.ru'],
       ])
         expect(document.querySelector(`link[hreflang="${other}"]`)!.getAttribute('href')).toBe(
-          host + '/' + (other === 'x-default' ? 'en' : other) + '/' + route,
+          host + '/' + (other === 'x-default' ? 'ru' : other) + '/' + route,
         );
       if (lang === 'en') expect(title + description).not.toMatch(/[А-Яа-яЁё]/);
       for (const a of document.querySelectorAll('a[href]')) {
@@ -107,42 +119,44 @@ test('404 keeps its error status and has a readable working button in both theme
 test('domain sitemaps, redirects and direct error URLs expose correct HTTP statuses', async ({
   request,
 }) => {
-  for (const host of ['toolsiano.ru', 'toolsiano.com']) {
-    const lang = host.endsWith('.com') ? 'en' : 'ru';
-    const headers = { Host: host };
-    const root = await request.get('/', { headers, maxRedirects: 0 });
-    expect(root.status()).toBe(302);
-    expect(root.headers().location).toBe('/' + lang + '/');
-    for (const [path, status, location] of [
-      ['/pdf/', 301, '/' + lang + '/pdf/'],
-      ['/changelog/', 301, '/' + lang + '/changelog/'],
-      ['/en/changelog', 308, '/en/changelog/'],
-      ['/tools/compressor/', 301, '/' + lang + '/file-compressor/'],
-      ['/en/pdf/index.html', 301, '/en/pdf/'],
-      ['/ru/index.html', 301, '/ru/'],
-      ['/en/pdf', 308, '/en/pdf/'],
-    ] as const) {
-      const r = await request.get(path, { headers, maxRedirects: 0 });
-      expect(r.status(), path).toBe(status);
-      expect(r.headers().location).toBe(location);
-    }
-    for (const path of ['/404.html', '/en/404.html', '/ru/404.html', '/en/missing/']) {
-      const r = await request.get(path, { headers });
-      expect(r.status()).toBe(404);
-      expect(await r.text()).toContain('noindex, follow');
-    }
-    expect((await request.get('/ru/seo/', { headers })).status()).toBe(410);
-    const sitemap = await request.get('/sitemap.xml', { headers });
-    expect(sitemap.status()).toBe(200);
-    const xml = await sitemap.text();
-    const urls = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
-    expect(urls.length).toBe(routes.length);
-    expect(new Set(urls).size).toBe(routes.length);
-    for (const route of routes)
-      expect(urls).toContain('https://' + host + '/' + lang + '/' + route);
-    expect(xml).not.toContain('404');
-    const robots = await request.get('/robots.txt', { headers });
-    expect(robots.status()).toBe(200);
-    expect(await robots.text()).toContain('Sitemap: https://' + host + '/sitemap.xml');
+  const host = 'toolsiano.ru';
+  const lang = 'ru';
+  const headers = { Host: host };
+  const root = await request.get('/', { headers, maxRedirects: 0 });
+  expect(root.status()).toBe(302);
+  expect(root.headers().location).toBe('/' + lang + '/');
+  for (const [path, status, location] of [
+    ['/sitemap-en.xml', 301, '/sitemap.xml'],
+    ['/robots-ru.txt', 301, '/robots.txt'],
+    ['/pdf/', 301, '/' + lang + '/pdf/'],
+    ['/changelog/', 301, '/' + lang + '/changelog/'],
+    ['/en/changelog', 308, '/en/changelog/'],
+    ['/tools/compressor/', 301, '/' + lang + '/file-compressor/'],
+    ['/en/pdf/index.html', 301, '/en/pdf/'],
+    ['/ru/index.html', 301, '/ru/'],
+    ['/en/pdf', 308, '/en/pdf/'],
+  ] as const) {
+    const r = await request.get(path, { headers, maxRedirects: 0 });
+    expect(r.status(), path).toBe(status);
+    expect(r.headers().location).toBe(location);
   }
+  for (const path of ['/404.html', '/en/404.html', '/ru/404.html', '/en/missing/']) {
+    const r = await request.get(path, { headers });
+    expect(r.status()).toBe(404);
+    expect(await r.text()).toContain('noindex, follow');
+  }
+  expect((await request.get('/ru/seo/', { headers })).status()).toBe(410);
+  const sitemap = await request.get('/sitemap.xml', { headers });
+  expect(sitemap.status()).toBe(200);
+  const xml = await sitemap.text();
+  const urls = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+  expect(urls.length).toBe(routes.length * 2);
+  expect(new Set(urls).size).toBe(routes.length * 2);
+  for (const language of ['en', 'ru'])
+    for (const route of routes)
+      expect(urls).toContain('https://' + host + '/' + language + '/' + route);
+  expect(xml).not.toContain('404');
+  const robots = await request.get('/robots.txt', { headers });
+  expect(robots.status()).toBe(200);
+  expect(await robots.text()).toContain('Sitemap: https://' + host + '/sitemap.xml');
 });

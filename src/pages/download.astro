@@ -9,19 +9,17 @@ const platforms = [
   {
     id: 'windows',
     name: 'Windows',
-    format: '.exe / .msi',
-    instruction: 'Запустите установщик и следуйте его инструкциям.',
+    instruction:
+      'Откройте файл EXE, выберите язык и следуйте подсказкам установщика. Компонент WebView2 включён в установщик.',
   },
   {
     id: 'macos',
     name: 'macOS',
-    format: '.dmg',
     instruction: 'Откройте DMG и перенесите Toolsiano в папку Applications.',
   },
   {
     id: 'linux',
     name: 'Linux',
-    format: '.AppImage / .deb',
     instruction:
       'Для AppImage разрешите запуск файла в его свойствах. DEB установите через менеджер пакетов.',
   },
@@ -30,7 +28,7 @@ const platforms = [
 
 <Layout
   title="Скачать приложение"
-  description="Десктопная версия Toolsiano для Windows, macOS и Linux: доступность сборок, установка, проверка файлов и история версий. Русский и английский интерфейс."
+  description="Скачать Toolsiano для Windows x64 и x86. Обработка файлов без интернета, русский и английский интерфейс, проверка установщиков по SHA-256."
 >
   <article class="prose download-page">
     <span class="eyebrow">TOOLSIANO DESKTOP</span>
@@ -53,7 +51,7 @@ const platforms = [
     )}
     {latest && (
       <p>
-        <span>Последний выпуск:</span> <strong>{latest.tag}</strong> ·{' '}
+        <span>Установщики для скачивания</span> <strong>{latest.tag}</strong> ·{' '}
         <time datetime={latest.date}>{latest.date.slice(0, 10)}</time>
       </p>
     )}
@@ -71,7 +69,13 @@ const platforms = [
           >
             <Icon name="download" size={26} />
             <h2 id={`title-${platform.id}`}>{platform.name}</h2>
-            <p>{platform.format}</p>
+            {assets.length > 0 && (
+              <p>
+                {[
+                  ...new Set(assets.map((asset) => asset.name.slice(asset.name.lastIndexOf('.')))),
+                ].join(' / ')}
+              </p>
+            )}
             {assets.length ? (
               assets.map((asset) => (
                 <div class="download-asset">
@@ -95,25 +99,43 @@ const platforms = [
             ) : (
               <p class="download-status">Сборка пока недоступна</p>
             )}
-            <details>
-              <summary>Как установить</summary>
-              <p>{platform.instruction}</p>
-            </details>
+            {assets.length > 0 && (
+              <details>
+                <summary>Как установить</summary>
+                <p>{platform.instruction}</p>
+              </details>
+            )}
           </section>
         );
       })}
     </div>
-    <h2>Язык и работа без интернета</h2>
+    <h2>Какую версию выбрать</h2>
     <p>
-      Для десктопной версии запланированы русский и английский интерфейс, выбор языка в настройках и
-      локальная обработка файлов. Точные системные требования и доступные архитектуры будут указаны
-      при публикации первого выпуска.
+      Для 64-разрядной Windows 10 или 11 выберите x64. Для 32-разрядной Windows 10 подойдёт x86.
+      Разрядность указана в параметрах Windows в разделе «Система» → «О системе» → «Тип системы».
+    </p>
+    <p>
+      Все инструменты работают без интернета. При первом запуске приложение использует язык
+      установщика. Переключаться между русским и английским можно в самом приложении. Для обновления
+      скачайте и запустите новый установщик.
     </p>
     <h2>Проверка установщика</h2>
     <p>
-      После скачивания сравните SHA-256 файла с суммой рядом с кнопкой. В Windows используйте
-      Get-FileHash, в macOS — shasum -a 256, в Linux — sha256sum. Совпадение подтверждает
-      целостность файла, но не заменяет проверку издателя и исходного кода.
+      Установщики Windows пока без цифровой подписи. Чтобы проверить целостность файла, откройте
+      PowerShell в папке загрузки и выполните команду для своего файла.
+    </p>
+    {latest?.assets
+      .filter((asset) => asset.platform === 'windows')
+      .map((asset) => (
+        <code class="hash-command">
+          {"Get-FileHash -Algorithm SHA256 -LiteralPath '.\\" +
+            asset.name.replaceAll("'", "''") +
+            "'"}
+        </code>
+      ))}
+    <p>
+      Сравните полученную сумму с SHA-256 под кнопкой скачивания. Если суммы различаются, не
+      запускайте файл.
     </p>
     <h2>История версий и исходный код</h2>
     <p>
@@ -153,9 +175,8 @@ const platforms = [
     )}
     <h2>Приватность скачивания</h2>
     <p>
-      Установщики будут распространяться через GitHub Releases. GitHub учитывает скачивания файлов;
-      повторные загрузки и обновления могут увеличивать показатель. Это не число пользователей или
-      установок.
+      Установщики размещены на GitHub Releases. GitHub считает скачивания каждого файла, включая
+      повторные загрузки. По этому числу нельзя определить количество пользователей или установок.
     </p>
     <p>
       Страница не отправляет события о посещениях и нажатиях. При переходе на GitHub действуют его
@@ -179,7 +200,7 @@ const platforms = [
       navigator.maxTouchPoints,
     );
     const card = platform && document.querySelector(`[data-platform="${platform}"]`);
-    if (card) {
+    if (card?.querySelector('.download-asset')) {
       card.classList.add('recommended-platform');
       document.getElementById('platform-hint')!.hidden = false;
     }

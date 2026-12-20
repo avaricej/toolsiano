@@ -182,7 +182,11 @@ export function resultActions() {
     await download(blob, 'toolsiano-results.zip');
   });
 }
-export function upload(id: string, onFiles: (files: File[]) => void | Promise<void>) {
+export function upload(
+  id: string,
+  onFiles: (files: File[]) => void | Promise<void>,
+  onError?: () => void,
+) {
   const input = $<HTMLInputElement>(id);
   const zone = input.closest('.dropzone')!;
   let accepting = false;
@@ -199,6 +203,7 @@ export function upload(id: string, onFiles: (files: File[]) => void | Promise<vo
       validateBatch(files);
       await onFiles(files);
     } catch (e) {
+      onError?.();
       status(e instanceof Error ? e.message : t('Ошибка чтения файла'), true);
     } finally {
       input.value = '';

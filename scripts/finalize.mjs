@@ -2,17 +2,21 @@ import { readdir, readFile, writeFile, stat, mkdir, cp } from 'node:fs/promises'
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import JSZip from 'jszip';
-import { localize, origins } from './localize.mjs';
+import { localize } from './localize.mjs';
+import { siteOrigin } from './site.mjs';
 const root = process.cwd(),
   dist = path.resolve(root, process.env.TOOLSIANO_DIST || 'dist');
 await localize(dist);
 for (const directory of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) {
-  await cp(path.join(root, 'node_modules/pdfjs-dist', directory),
-    path.join(dist, 'pdfjs', directory), {
+  await cp(
+    path.join(root, 'node_modules/pdfjs-dist', directory),
+    path.join(dist, 'pdfjs', directory),
+    {
       recursive: true,
       // Toolsiano renders pages without the optional PDF scripting interpreter.
       filter: (file) => !path.basename(file).startsWith('quickjs-eval'),
-    });
+    },
+  );
 }
 async function walk(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
@@ -76,7 +80,7 @@ for (const [location, info] of Object.entries(lock.packages)) {
   }
   // Some runtime dependencies (e.g. isarray) keep their complete license in README.
   if (!licenseNames.length) {
-    for (const name of names.filter(n => /^readme(?:\.|$)/i.test(n))) {
+    for (const name of names.filter((n) => /^readme(?:\.|$)/i.test(n))) {
       if (!(await stat(path.join(folder, name))).isFile()) continue;
       const readme = await readFile(path.join(folder, name), 'utf8');
       const start = readme.search(/^#{1,6}\s+licen[cs]e\b/im);
@@ -107,7 +111,13 @@ await writeFile(
 );
 const routes = files
   .map((f) => '/' + path.relative(dist, f).replaceAll('\\', '/'))
-  .filter((f) => !f.endsWith('.zip') && !f.endsWith('.txt') && !f.endsWith('/404.html'))
+  .filter(
+    (f) =>
+      !f.startsWith('/social/') &&
+      !f.endsWith('.zip') &&
+      !f.endsWith('.txt') &&
+      !f.endsWith('/404.html'),
+  )
   .map((f) => (f.endsWith('/index.html') ? f.slice(0, -10) : f));
 routes.push('/build-info.json');
 const worker =
@@ -115,22 +125,19 @@ const worker =
   (await readFile('scripts/offline-worker.js', 'utf8'));
 await writeFile(path.join(dist, 'sw.js'), worker);
 
-for (const lang of ['en', 'ru']) {
-  const pages = routes.filter((r) => r.startsWith('/' + lang + '/') && r.endsWith('/'));
-  const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${pages.map((r) => `<url><loc>${origins[lang]}${r}</loc></url>`).join('')}</urlset>`;
-  await writeFile(path.join(dist, 'sitemap-' + lang + '.xml'), xml);
-  await writeFile(
-    path.join(dist, 'robots-' + lang + '.txt'),
-    'User-agent: *\nAllow: /\nSitemap: ' + origins[lang] + '/sitemap.xml\n',
-  );
-  if (lang === 'ru') {
-    await writeFile(path.join(dist, 'sitemap.xml'), xml);
-    await writeFile(
-      path.join(dist, 'robots.txt'),
-      'User-agent: *\nAllow: /\nSitemap: ' + origins.ru + '/sitemap.xml\n',
-    );
-  }
-}
+const pages = routes.filter((r) => /^\/(ru|en)\//.test(r) && r.endsWith('/')).sort();
+const xml = [
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+  ...pages.map((route) => '<url><loc>' + siteOrigin + route + '</loc></url>'),
+  '</urlset>',
+  '',
+].join('\n');
+await writeFile(path.join(dist, 'sitemap.xml'), xml);
+await writeFile(
+  path.join(dist, 'robots.txt'),
+  'User-agent: *\nAllow: /\nSitemap: ' + siteOrigin + '/sitemap.xml\n',
+);
 console.log(
   `Release ${release}: ${files.length} files, ${routes.length} offline assets. Source archive and dependency notices generated.`,
 );

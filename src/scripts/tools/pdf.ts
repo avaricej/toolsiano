@@ -100,8 +100,13 @@ function imagesToPdf() {
         status(t(`Создаём страницу ${i + 1} из ${files.length}…`));
         const image = await loadImage(files[i]);
         const c = newCanvas(image.naturalWidth, image.naturalHeight);
-        c.getContext('2d')!.drawImage(image, 0, 0);
+        const ctx = c.getContext('2d')!;
         const jpeg = files[i].type !== 'image/png';
+        if (jpeg) {
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, c.width, c.height);
+        }
+        ctx.drawImage(image, 0, 0);
         const encoded = await toBlob(c, jpeg ? 'image/jpeg' : 'image/png', 0.92);
         const embedded = jpeg
           ? await pdf.embedJpg(await encoded.arrayBuffer())
@@ -178,13 +183,9 @@ function compressor() {
         for (let i = 0; i < files.length; i++)
           zip.file(`${String(i + 1).padStart(2, '0')}-${files[i].name}`, files[i]);
         status(t('Создаём ZIP…'));
-        result(
-          await zip.generateAsync({
-            type: 'blob',
-            compression: 'STORE',
-          }),
-          'toolsiano-files.zip',
-        );
+        const archive = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+        await yieldUI();
+        result(archive, 'toolsiano-files.zip');
         status(t('Архив готов'));
         return;
       }

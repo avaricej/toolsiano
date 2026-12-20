@@ -131,13 +131,15 @@ export function initPages() {
   };
   upload('files', async (files) => {
     validateBatch([...Array.from(sources).map((s) => s.file), ...files]);
+    // Commit only after the full batch passes validation. Otherwise a later
+    // error could leave unrendered pages in the next export.
+    const pending: Entry[] = [];
     for (const file of files) {
       const doc = await openPdf(await file.arrayBuffer());
-      if (entries.length + doc.getPageCount() > limits().pages)
+      if (entries.length + pending.length + doc.getPageCount() > limits().pages)
         throw new Error(t('Лимит страниц для этого устройства превышен'));
       const source = { doc, file };
-      sources.add(source);
-      entries.push(
+      pending.push(
         ...Array.from({ length: doc.getPageCount() }, (_, index) => ({
           source,
           index,
@@ -145,6 +147,8 @@ export function initPages() {
         })),
       );
     }
+    for (const entry of pending) sources.add(entry.source);
+    entries.push(...pending);
     render();
     status(t(`Добавлено страниц: ${entries.length}. Измените порядок или сохраните PDF.`));
   });

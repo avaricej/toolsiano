@@ -5,6 +5,7 @@ import {
   number,
   checked,
   status,
+  text,
   action,
   upload,
   loadImage,
@@ -19,6 +20,11 @@ import { initWatermark, drawMark } from '../../lib/watermark.ts';
 import { fallbackFilter } from '../../lib/canvas-filters.ts';
 export async function init(slug: string) {
   let file: File | undefined;
+  function setFile(selected?: File) {
+    file = selected;
+    // upload() clears the native input so that the same file can be chosen again.
+    $('files').toggleAttribute('data-loaded', !!selected);
+  }
   let preview: HTMLImageElement | undefined;
   let pdfPreview: HTMLCanvasElement | undefined;
   let previewPage = 1,
@@ -36,9 +42,18 @@ export async function init(slug: string) {
     }
     $('mark-preview').replaceChildren(c);
   }
-  upload('files', async (files) => {
+  function clearScan() {
+    setFile();
+    preview = undefined;
+    $('scan-preview').replaceChildren(
+      text('p', t('Здесь появится предпросмотр'), 'preview-placeholder'),
+    );
+    clearResults();
+  }
+  async function selectFile(files: File[]) {
     if (files.length !== 1) throw new Error(t('Выберите один файл'));
-    file = files[0];
+    const selected = files[0];
+    setFile(selected);
     if (slug === 'pdf-watermark') {
       if (pdfPreview) pdfPreview.width = pdfPreview.height = 0;
       pdfPreview = undefined;
@@ -46,7 +61,7 @@ export async function init(slug: string) {
     }
     if (document.getElementById('results')) clearResults();
     if (slug === 'scan-tools') {
-      preview = await loadImage(file);
+      preview = await loadImage(selected);
       const c = canvas(
         Math.min(800, preview.naturalWidth),
         Math.max(1, Math.round(preview.naturalHeight * Math.min(1, 800 / preview.naturalWidth))),
@@ -55,8 +70,9 @@ export async function init(slug: string) {
       $('scan-preview').replaceChildren(c);
     }
     if (slug === 'qr-reader') $<HTMLTextAreaElement>('qr-decoded').value = '';
-    status(file.name);
-  });
+    status(selected.name);
+  }
+  upload('files', selectFile, slug === 'scan-tools' ? clearScan : undefined);
   if (slug === 'pdf-watermark') {
     $('mark-range').addEventListener('input', () => {
       if (pdfPreview) pdfPreview.width = pdfPreview.height = 0;
@@ -102,7 +118,7 @@ export async function init(slug: string) {
       status(t('Текст скопирован'));
     });
     action('qr-read-clear', () => {
-      file = undefined;
+      setFile();
       $<HTMLTextAreaElement>('qr-decoded').value = '';
       status(t('Данные очищены'));
     });
@@ -116,9 +132,21 @@ export async function init(slug: string) {
       const ctx = c.getContext('2d', { willReadFrequently: true })!;
       ctx.drawImage(image, 0, 0, c.width, c.height);
       const { default: jsQR } = await import('jsqr');
-      const decoded = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height, {
-        inversionAttempts: 'attemptBoth',
-      });
+      const pixels = ctx.getImageData(0, 0, c.width, c.height).data;
+      const decode = () => jsQR(pixels, c.width, c.height, { inversionAttempts: 'attemptBoth' });
+      let decoded = decode();
+      // Transparent pixels read as black. Keep light-on-transparent codes
+      // readable, then try a white backdrop for dark modules if necessary.
+      if (!decoded) {
+        let transparent = false;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i + 3] === 255) continue;
+          transparent = true;
+          const alpha = pixels[i + 3] / 255;
+          for (let k = i; k < i + 3; k++) pixels[k] = 255 + (pixels[k] - 255) * alpha;
+        }
+        if (transparent) decoded = decode();
+      }
       c.width = c.height = 0;
       if (!decoded)
         throw new Error(

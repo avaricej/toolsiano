@@ -2,10 +2,8 @@ import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { parseHTML } from 'linkedom';
 import { translate } from '../src/lib/i18n.ts';
-export const origins = {
-  en: process.env.PUBLIC_EN_ORIGIN || 'https://toolsiano.com',
-  ru: process.env.PUBLIC_RU_ORIGIN || 'https://toolsiano.ru',
-};
+import { catalogSearchIndex } from '../src/data/search.ts';
+import { siteOrigin } from './site.mjs';
 export async function localize(dist) {
   const pages = [];
   async function walk(dir) {
@@ -69,8 +67,12 @@ export async function localize(dist) {
           a.setAttribute('href', '/' + lang + (href === '/' ? '/' : href));
         }
       }
-      for (const card of document.querySelectorAll('.tool-card'))
-        card.setAttribute('data-search', card.textContent.replace(/\s+/g, ' '));
+      for (const card of document.querySelectorAll('.tool-card')) {
+        const slug = card.getAttribute('href').split('/')[2];
+        const text = [...card.children].map((node) => node.textContent).join(' ');
+        card.setAttribute('data-search-tool', slug);
+        card.setAttribute('data-search', catalogSearchIndex(slug, lang, text));
+      }
       const toggle = document.getElementById('language-switch');
       if (toggle) {
         const other = lang === 'en' ? 'ru' : 'en';
@@ -85,19 +87,46 @@ export async function localize(dist) {
       }
       document
         .querySelector('link[rel="canonical"]')
-        ?.setAttribute('href', origins[lang] + '/' + lang + route);
+        ?.setAttribute('href', siteOrigin + '/' + lang + route);
       if (!document.querySelector('meta[name="robots"][content*="noindex"]')) {
+        const meta = (key, value) => {
+          const element = document.createElement('meta');
+          element.setAttribute(key.startsWith('og:') ? 'property' : 'name', key);
+          element.setAttribute('content', value);
+          document.head.append(element);
+        };
+        meta('og:type', 'website');
+        meta('og:site_name', 'Toolsiano');
+        meta('og:title', document.title);
+        meta(
+          'og:description',
+          document.querySelector('meta[name="description"]').getAttribute('content'),
+        );
+        meta('og:url', siteOrigin + '/' + lang + route);
+        meta('og:locale', lang === 'ru' ? 'ru_RU' : 'en_US');
+        meta('og:locale:alternate', lang === 'ru' ? 'en_US' : 'ru_RU');
+        meta('og:image', siteOrigin + '/social/' + lang + '.png');
+        meta('og:image:type', 'image/png');
+        meta('og:image:width', '1200');
+        meta('og:image:height', '630');
+        meta(
+          'og:image:alt',
+          lang === 'ru'
+            ? 'Toolsiano — работа с файлами на вашем устройстве'
+            : 'Toolsiano — work with files on your device',
+        );
+        meta('twitter:card', 'summary_large_image');
         for (const other of ['en', 'ru']) {
           const link = document.createElement('link');
           link.setAttribute('rel', 'alternate');
           link.setAttribute('hreflang', other);
-          link.setAttribute('href', origins[other] + '/' + other + route);
+          link.setAttribute('href', siteOrigin + '/' + other + route);
           document.head.append(link);
         }
         const def = document.createElement('link');
         def.setAttribute('rel', 'alternate');
         def.setAttribute('hreflang', 'x-default');
-        def.setAttribute('href', origins.en + '/en' + route);
+        def.setAttribute('href', siteOrigin + '/ru' + route);
         document.head.append(def);
       }
       document

@@ -28,23 +28,46 @@ export async function encodeTarget(
   return { blob: best || blob, hit: !!best };
 }
 export function stripJpeg(bytes: Uint8Array) {
-  if (bytes[0] !== 255 || bytes[1] !== 216) throw new Error(t('Некорректный JPEG'));
-  const chunks: Uint8Array[] = [bytes.subarray(0, 2)];
+  const invalid = () => new Error(t('Некорректный JPEG'));
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) throw invalid();
+  const out = new Uint8Array(bytes.length);
+  out.set(bytes.subarray(0, 2));
+  let written = 2;
   let i = 2;
-  while (i + 3 < bytes.length) {
-    if (bytes[i] !== 255) throw new Error(t('Некорректный JPEG'));
-    const marker = bytes[i + 1];
-    if (marker === 0xda || marker === 0xd9) {
-      chunks.push(bytes.subarray(i));
-      return join(chunks);
+  let sawScan = false;
+  while (i + 1 < bytes.length) {
+    if (bytes[i++] !== 0xff) throw invalid();
+    while (bytes[i] === 0xff) i++; // Marker padding.
+    const start = i - 1;
+    const marker = bytes[i++];
+    if (marker === 0xd9) {
+      if (!sawScan) throw invalid();
+      out.set([0xff, 0xd9], written);
+      return out.subarray(0, written + 2); // Discard anything following EOI.
     }
-    const length = (bytes[i + 2] << 8) | bytes[i + 3];
-    if (length < 2 || i + 2 + length > bytes.length) throw new Error(t('Некорректный JPEG'));
-    if (!(marker >= 0xe0 && marker <= 0xef) && marker !== 0xfe)
-      chunks.push(bytes.subarray(i, i + 2 + length));
-    i += 2 + length;
+    if (marker < 0xc0 || (marker >= 0xd0 && marker <= 0xd8) || i + 2 > bytes.length)
+      throw invalid();
+    const length = (bytes[i] << 8) | bytes[i + 1];
+    if (length < 2 || i + length > bytes.length) throw invalid();
+    i += length;
+    if ((marker >= 0xe0 && marker <= 0xef) || marker === 0xfe) continue; // APPn, COM
+    if (marker === 0xda) {
+      sawScan = true;
+      // A progressive JPEG has several scans. Keep compressed bytes, including
+      // stuffed FF 00 and restart markers, then resume parsing the next segment.
+      while (i < bytes.length) {
+        i = bytes.indexOf(0xff, i);
+        if (i < 0) throw invalid();
+        while (bytes[i + 1] === 0xff) i++;
+        const next = bytes[i + 1];
+        if (next !== 0x00 && next !== 0x01 && !(next >= 0xd0 && next <= 0xd7)) break;
+        i += 2;
+      }
+    }
+    out.set(bytes.subarray(start, i), written);
+    written += i - start;
   }
-  throw new Error(t('Некорректный JPEG'));
+  throw invalid();
 }
 export function stripPng(bytes: Uint8Array) {
   const chunks = [bytes.subarray(0, 8)];

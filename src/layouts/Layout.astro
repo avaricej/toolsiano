@@ -118,21 +118,27 @@ const path = Astro.url.pathname;
             <Icon name="menu" />
           </button>
           <span class="breadcrumb">
-            Рабочее пространство <span>/</span>{' '}
+            <span class="breadcrumb-prefix">
+              Рабочее пространство <span>/</span>
+            </span>{' '}
             <strong>
               {active
                 ? tools.find((t) => t.slug === active)?.short
-                : path === '/security/'
-                  ? 'Приватность'
-                  : path === '/libraries/'
-                    ? 'Библиотеки'
-                    : path === '/download/'
-                      ? 'Скачать приложение'
-                      : path === '/changelog/'
-                        ? 'История версий'
-                        : path === '/about/'
-                          ? 'О проекте'
-                          : 'Все инструменты'}
+                : path === '/privacy/'
+                  ? 'Политика приватности'
+                  : noindex
+                    ? 'Страница не найдена'
+                    : path === '/security/'
+                      ? 'Приватность'
+                      : path === '/libraries/'
+                        ? 'Библиотеки'
+                        : path === '/download/'
+                          ? 'Скачать приложение'
+                          : path === '/changelog/'
+                            ? 'История версий'
+                            : path === '/about/'
+                              ? 'О проекте'
+                              : 'Все инструменты'}
             </strong>
           </span>
         </div>

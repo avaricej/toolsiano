@@ -1,5 +1,35 @@
 [
   {
+    "version": "1.0.6",
+    "date": "2026-12-20",
+    "changes": [
+      {
+        "ru": "Если один из выбранных PDF не открывается, редактор страниц сохраняет прежний состав документа. При ошибке загрузки нового скана предыдущий снимок больше не попадает в результат.",
+        "en": "The PDF page editor keeps the current document unchanged if a file in the new batch cannot be opened. A failed scan import no longer exports the previous image."
+      },
+      {
+        "ru": "При очистке JPEG удаляются также комментарии между блоками изображения и данные после маркера конца файла.",
+        "en": "JPEG cleanup now removes comments between image scans and data after the end-of-image marker."
+      },
+      {
+        "ru": "Инструмент «Сжатие файлов» теперь сжимает данные при создании ZIP. Исправлена обработка прозрачного фона при добавлении WebP в PDF и чтении QR-кодов.",
+        "en": "The file compressor now compresses data when creating a ZIP archive. Fixed transparent backgrounds when adding WebP images to PDFs and reading QR codes."
+      },
+      {
+        "ru": "В Windows при сокращении длинных имён сохраняется расширение файла. Из меню «Приватность» можно открыть политику приложения и перейти к ограничениям установленной версии.",
+        "en": "On Windows, long file names keep their extensions. The Privacy menu opens the app’s privacy policy with a link to the limits for the installed version."
+      },
+      {
+        "ru": "Перед сменой языка приложение предупреждает о несохранённых данных. Если отменить переход, текущий язык сохранится.",
+        "en": "The app warns you about unsaved work before switching languages. Cancelling the switch keeps your current language."
+      },
+      {
+        "ru": "Русская и английская версии сайта и ссылки на обновления используют toolsiano.ru. Улучшены поиск инструментов и открытие сохранённой офлайн-копии по ссылкам.",
+        "en": "Both language versions of the website and the desktop update links now use toolsiano.ru. Improved tool search and support for opening links in a saved offline copy."
+      }
+    ]
+  },
+  {
     "version": "1.0.5",
     "date": "2026-10-26",
     "changes": [

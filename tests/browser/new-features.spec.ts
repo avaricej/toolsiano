@@ -57,18 +57,13 @@ test('language selection keeps the tool, domain defaults redirect, removed tools
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute(
     'href',
-    'https://toolsiano.com/en/qr/',
+    'https://toolsiano.ru/en/qr/',
   );
   await page.locator('#language-switch').click();
   await expect(page).toHaveURL(/\/ru\/qr\/$/);
-  for (const [host, locale] of [
-    ['toolsiano.com', 'en'],
-    ['toolsiano.ru', 'ru'],
-  ]) {
-    const response = await request.get('/', { headers: { Host: host }, maxRedirects: 0 });
-    expect(response.status()).toBe(302);
-    expect(response.headers().location).toBe('/' + locale + '/');
-  }
+  const response = await request.get('/', { headers: { Host: 'toolsiano.ru' }, maxRedirects: 0 });
+  expect(response.status()).toBe(302);
+  expect(response.headers().location).toBe('/ru/');
   for (const slug of ['pomodoro', 'format', 'seo', 'diary', 'loto']) {
     expect((await request.get('/en/' + slug + '/')).status()).toBe(410);
   }
@@ -170,6 +165,8 @@ test('English offline copy supports language switching and new tool modules', as
   await page.getByRole('button', { name: 'Clean up scan', exact: true }).click();
   await expect(page.locator('#results a')).toHaveCount(1);
   await page.locator('#language-switch').click();
+  await expect(page.locator('#language-dialog')).toBeVisible();
+  await page.locator('#language-continue').click();
   await expect(page).toHaveURL(/\/ru\/scan-tools\//);
   await expect(page.locator('h1')).toHaveText('Подготовка сканов');
   await context.setOffline(false);

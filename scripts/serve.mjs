@@ -35,20 +35,13 @@ createServer(async (req, res) => {
     }
     const url = new URL(req.url, 'http://localhost');
     const pathname = decodeURIComponent(url.pathname);
-    const routed = routeRequest(pathname, req.headers.host || 'localhost');
+    const routed = routeRequest(pathname);
     if (routed && routed.status !== 404) {
       res.writeHead(routed.status, routed.location ? { Location: routed.location } : {});
       res.end();
       return;
     }
-    const language = defaultLanguage(req.headers.host || 'localhost');
-    const actual =
-      pathname === '/sitemap.xml'
-        ? '/sitemap-' + language + '.xml'
-        : pathname === '/robots.txt'
-          ? '/robots-' + language + '.txt'
-          : pathname;
-    let file = path.resolve(root, '.' + actual);
+    let file = path.resolve(root, '.' + pathname);
     if (file !== root && !file.startsWith(root + path.sep)) {
       res.writeHead(403);
       res.end();
@@ -67,7 +60,7 @@ createServer(async (req, res) => {
         ? 'en'
         : pathname.startsWith('/ru/')
           ? 'ru'
-          : language;
+          : defaultLanguage;
       res.end(await readFile(path.join(root, errorLang, '404.html')));
     }
   } catch {

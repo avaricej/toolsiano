@@ -44,20 +44,11 @@ npm run preview
 
 Pomodoro, accent conversion, SEO analysis, notes and lottery calculations have been removed. Their routes return HTTP 410. OCR and HEIC remain deferred pending device-performance testing.
 
-## Language and domains
+## Languages
 
-Both languages are built into every deployment:
+Both languages are served from `https://toolsiano.ru`. The root opens `/ru/`. Use `/en/` for English. Switching languages opens the same tool and warns before discarding unsaved work. Files and field contents stay on the current page. No IP geolocation or language cookies are used.
 
-```text
-https://toolsiano.com/       → /en/
-https://toolsiano.ru/        → /ru/
-https://toolsiano.com/pdf/   → /en/pdf/
-https://toolsiano.ru/pdf/    → /ru/pdf/
-```
-
-Explicit `/en/` and `/ru/` paths win over the domain default. The language switch stays on the current tool and does not transfer inputs or files. No IP geolocation, language cookie, visitor ID or cross-domain state is used. Localhost defaults to Russian. A small script supplies equivalent routing on static hosts without redirects; Caddy and the QA server perform redirects on the server.
-
-The preferred canonical for English is `https://toolsiano.com/en/...`, and for Russian `https://toolsiano.ru/ru/...`. Reciprocal `hreflang` links are generated. Each domain serves its corresponding sitemap and robots file. If using different domain names, set `PUBLIC_EN_ORIGIN` and `PUBLIC_RU_ORIGIN` during build. These are public configuration, not secrets. Update the domain routing in Caddy if changing the `.com`/`.ru` scheme.
+The site URL in `scripts/site.mjs` is shared by canonical URLs, reciprocal hreflang, Open Graph, the bilingual sitemap and desktop update links. The old language-specific sitemap URLs redirect to `/sitemap.xml`.
 
 `src/` contains Russian authoring templates and explicit `t()` calls for client messages. `src/i18n/en.json` contains reviewed English translations. `scripts/localize.mjs` creates real localized HTML at build time and fails if untranslated Cyrillic remains in source UI text. There is no runtime translation service. New client messages should use `t()` and have corresponding dictionary entries and tests.
 
@@ -65,7 +56,7 @@ The preferred canonical for English is `https://toolsiano.com/en/...`, and for R
 
 25 MiB/file, 30 files and 100 MiB total input per task. Up to 12 megapixels/50 PDF pages on narrow screens; 24 megapixels/100 pages on other screens. Screen width is only a conservative hint, not a measurement of available memory. PNG/JPEG/WebP dimensions are inspected before decoding when the header can be read. Browser decoding still carries memory risks; test with real target devices.
 
-Processing is sequential, pica uses a limited worker pool, PDFs use a local PDF.js worker, and thumbnails are lazy. PDF manipulation and encoding still require memory and may occupy the main thread. Cancellation takes effect at processing boundaries; closing the tab stops the task. Results are capped at 100 MiB and kept only in memory. Clear results or close the tab when finished. ZIP uses STORE to avoid repeatedly compressing JPEG/PDF output and still needs memory for the final archive. No performance guarantee is made for low-memory devices.
+Processing is sequential, pica uses a limited worker pool, PDFs use a local PDF.js worker, and thumbnails are lazy. PDF manipulation and encoding still require memory and may occupy the main thread. Cancellation takes effect at processing boundaries; closing the tab stops the task. Results are capped at 100 MiB and kept only in memory. Clear results or close the tab when finished. The file compressor uses DEFLATE when creating a ZIP. Downloading a batch of processed results uses STORE to avoid recompressing the output. Both require memory for the final archive. No performance guarantee is made for low-memory devices.
 
 The server receives normal HTTP requests and an IP address, but the supplied Caddyfile does not enable access logging. Review upstream proxy/provider policies separately. Zero-Knowledge refers to local-processing architecture, not a cryptographic proof. Extensions, malware, the system clipboard and downloaded files are outside the app's control. Removing metadata does not hide visible information in pixels. Signed/protected PDFs are rejected for editing; copying pages can lose forms/bookmarks. Rasterization loses text, links and vector content.
 
@@ -100,18 +91,18 @@ GitHub processes downloads under its own privacy statement. Hosting installers t
 
 ## VPS deployment
 
-Use a Linux VPS with Docker Engine and Compose. Point both domains' DNS A/AAAA records to the VPS. Open TCP 80/443 and optionally UDP 443. Copy **the contents of `new/`** to the repository root, never include `old/`, runtime logs or keys.
+Use a Linux VPS with Docker Engine and Compose. Point toolsiano.ru at the VPS. Open TCP 80/443 and optionally UDP 443. Copy **the contents of `new/`** to the repository root, never include `old/`, runtime logs or keys.
 
 ```sh
 git clone <YOUR-REPOSITORY-URL> toolsiano
 cd toolsiano
-printf 'SITE_ADDRESS=toolsiano.com, toolsiano.ru\n' > .env
+printf 'SITE_ADDRESS=toolsiano.ru\n' > .env
 docker compose up -d --build
 ```
 
-Caddy serves both names and obtains/renews public TLS certificates. The `caddy_data` and `caddy_config` volumes must persist. Docker builds with Node, then runs only Caddy and static files. The default `localhost` configuration uses local certificates; use the Node QA server for ordinary HTTP local testing rather than bypassing browser certificate warnings.
+Caddy serves toolsiano.ru and renews its TLS certificate. The `caddy_data` and `caddy_config` volumes must persist. Docker builds with Node, then runs only Caddy and static files. The default `localhost` configuration uses local certificates; use the Node QA server for ordinary HTTP local testing rather than bypassing browser certificate warnings.
 
-If another web server already occupies the ports, integrate `dist/` into that server or put this container behind the existing proxy. Preserve CSP, MIME types for `.mjs`, no-cache HTML/Service Worker, localized redirects, removed-tool 410 responses and language-specific error pages/sitemaps. Hashed `/_astro/` assets can be cached long-term. `SITE_ROOT` overrides `/srv` only for native Caddy QA; the container default is correct.
+If another web server already occupies the ports, integrate `dist/` into that server or put this container behind the existing proxy. Preserve CSP, MIME types for `.mjs`, no-cache HTML/Service Worker, localized redirects, removed-tool 410 responses and localized error pages and the bilingual sitemap. Hashed `/_astro/` assets can be cached long-term. `SITE_ROOT` overrides `/srv` only for native Caddy QA; the container default is correct.
 
 Update with `git pull` and `docker compose up -d --build`. Roll back by checking out a tested release tag and rebuilding. Nothing here publishes to GitHub or a VPS automatically. `.github/workflows/check.yml` runs type checks, unit/browser tests and builds an artifact. Add deployment credentials only in GitHub Secrets if automatic deployment is implemented later.
 
@@ -119,7 +110,7 @@ Update with `git pull` and `docker compose up -d --build`. Roll back by checking
 
 The footer's “Offline access” dialog shows local copy status and save date, and can save, update or delete it while retaining the theme. Resources are kept in Cache Storage for the current browser and origin, never as a Downloads file. A failed update preserves the previous working copy. Optional PWA installation through the browser is separate; raster app icons and localized manifests are provided.
 
-GitHub Actions checks Chromium, Firefox and WebKit on Linux and builds/smoke-tests the Docker image without deploying it. Select a local engine with `PLAYWRIGHT_BROWSER=firefox` or `webkit` after `npx playwright install firefox webkit`. `PLAYWRIGHT_BASE_URL` selects a running QA server. WebKit automation does not prove behavior on a physical iPhone. Docker build origins are passed through Compose's `PUBLIC_EN_ORIGIN` and `PUBLIC_RU_ORIGIN` arguments. Native Canvas filters have a bounded-strip pixel fallback for WebKit versions that lack them.
+GitHub Actions checks Chromium, Firefox and WebKit on Linux and builds/smoke-tests the Docker image without deploying it. Select a local engine with `PLAYWRIGHT_BROWSER=firefox` or `webkit` after `npx playwright install firefox webkit`. `PLAYWRIGHT_BASE_URL` selects a running QA server. WebKit automation does not prove behavior on a physical iPhone. On an existing VPS set `SITE_ADDRESS=toolsiano.ru` in `.env` before rebuilding. Native Canvas filters have a bounded-strip pixel fallback for WebKit versions that lack them.
 
 ## Feedback and manual desktop updates
 

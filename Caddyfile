@@ -13,14 +13,10 @@
 {$SITE_ADDRESS:localhost} {
 	root * {$SITE_ROOT:/srv}
 	encode zstd gzip
-	map {host} {default_lang} {
-		~(?i)\.com$ en
-		default ru
-	}
 	map {path} {error_lang} {
 		~^/en/ en
 		~^/ru/ ru
-		default {default_lang}
+		default ru
 	}
 	import security_headers
 	@assets path /_astro/*
@@ -36,17 +32,17 @@
 	@index path_regexp index ^/(.*?/)?index\.html$
 	redir @index /{re.index.1} 301
 	@root path /
-	redir @root /{default_lang}/ 302
+	redir @root /ru/ 302
 	@toolsroot path /tools /tools/
-	redir @toolsroot /{default_lang}/ 301
+	redir @toolsroot /ru/ 301
 	@compressor path /tools/compressor/ /tools/compressor
-	redir @compressor /{default_lang}/file-compressor/ 301
+	redir @compressor /ru/file-compressor/ 301
 	@legacy path_regexp legacy ^/(?:tools/)?(image-tools|pdf|page-replacer|file-compressor|meta-remover|password|qr|pdf-export|scan-tools|qr-reader|pdf-watermark|about|security|privacy|libraries|download|changelog)/?$
-	redir @legacy /{default_lang}/{re.legacy.1}/ 301
-	@sitemap path /sitemap.xml
-	rewrite @sitemap /sitemap-{default_lang}.xml
-	@robots path /robots.txt
-	rewrite @robots /robots-{default_lang}.txt
+	redir @legacy /ru/{re.legacy.1}/ 301
+	@oldmaps path /sitemap-ru.xml /sitemap-en.xml
+	redir @oldmaps /sitemap.xml 301
+	@oldrobots path /robots-ru.txt /robots-en.txt
+	redir @oldrobots /robots.txt 301
 	file_server
 	handle_errors {
 		import security_headers

@@ -2,9 +2,6 @@ services:
   web:
     build:
       context: .
-      args:
-        PUBLIC_EN_ORIGIN: ${PUBLIC_EN_ORIGIN:-https://toolsiano.com}
-        PUBLIC_RU_ORIGIN: ${PUBLIC_RU_ORIGIN:-https://toolsiano.ru}
     restart: unless-stopped
     ports:
       - '80:80'

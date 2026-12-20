@@ -1,10 +1,10 @@
 import { save } from '@tauri-apps/plugin-dialog';
 import { writeFile } from '@tauri-apps/plugin-fs';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { t } from '../lib/i18n';
-import { safeFilename } from '../lib/runtime';
-import { resultLimit } from '../lib/resources';
-import { isSupportEmailUrl } from '../lib/feedback';
+import { t } from '../lib/i18n.ts';
+import { safeFilename } from '../lib/runtime.ts';
+import { resultLimit } from '../lib/resources.ts';
+import { isSupportEmailUrl } from '../lib/feedback.ts';
 
 let saving = false;
 export async function saveDesktopFile(blob: Blob, name: string) {
@@ -31,6 +31,15 @@ export async function saveDesktopFile(blob: Blob, name: string) {
 }
 
 export function initDesktop(notify: (message: string) => void) {
+  // A language switch can be cancelled. Remember only a page that actually opened.
+  const language = document.documentElement.lang;
+  if (language === 'ru' || language === 'en') {
+    try {
+      localStorage.setItem('toolsiano-language', language);
+    } catch {
+      /* the current language still works without persistent storage */
+    }
+  }
   const toggle = document.getElementById('desktop-sidebar-toggle');
   function updateNavigation() {
     const compact = document.documentElement.classList.contains('desktop-sidebar-compact');
@@ -71,16 +80,6 @@ export function initDesktop(notify: (message: string) => void) {
     };
     details.addEventListener('input', changed);
     details.addEventListener('change', changed);
-  });
-  document.getElementById('language-switch')?.addEventListener('click', (event) => {
-    const language = (event.currentTarget as HTMLAnchorElement).lang;
-    if (language === 'ru' || language === 'en') {
-      try {
-        localStorage.setItem('toolsiano-language', language);
-      } catch {
-        /* session choice still works */
-      }
-    }
   });
   document.addEventListener('click', async (event) => {
     const anchor = (event.target as Element).closest?.('a[href]') as HTMLAnchorElement | null;

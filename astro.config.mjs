@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
+import { siteOrigin } from './scripts/site.mjs';
 export default defineConfig({
-  site: 'https://toolsiano.com',
+  site: siteOrigin,
   output: 'static',
   trailingSlash: 'always',
   build: { inlineStylesheets: 'never' },

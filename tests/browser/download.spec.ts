@@ -20,6 +20,11 @@ test('download pages are localized, usable on mobile, and send no GitHub or anal
   for (const lang of ['ru', 'en']) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(`/${lang}/download/`);
+    await expect(page.locator('.sidebar-bottom .desktop-only')).not.toBeVisible();
+    await expect(page.locator('main')).not.toContainText(/первого выпуска|first release|\.msi/i);
+    await expect(page.locator('.hash-command')).toHaveCount(
+      latest?.assets.filter((a) => a.platform === 'windows').length || 0,
+    );
     await expect(page.locator('h1')).toHaveText(
       lang === 'ru' ? 'Скачать Toolsiano' : 'Download Toolsiano',
     );
@@ -44,6 +49,7 @@ test('download pages are localized, usable on mobile, and send no GitHub or anal
       const assets = latest?.assets.filter((asset) => asset.platform === platform) || [];
       await expect(card.locator('.download-asset')).toHaveCount(assets.length);
       await expect(card.locator('.download-status')).toHaveCount(assets.length ? 0 : 1);
+      await expect(card.locator(':scope > details')).toHaveCount(assets.length ? 1 : 0);
       for (const [index, asset] of assets.entries()) {
         const item = card.locator('.download-asset').nth(index);
         await expect(item.locator('a.button')).toHaveAttribute('href', asset.url);
@@ -59,9 +65,11 @@ test('download pages are localized, usable on mobile, and send no GitHub or anal
       `/${lang === 'ru' ? 'en' : 'ru'}/download/`,
     );
     if (lang === 'en') expect(await page.locator('main').innerText()).not.toMatch(/[А-Яа-яЁё]/);
-    const installation = page.locator('.download-card').first().locator(':scope > details');
-    await installation.locator('summary').click();
-    await expect(installation).toHaveAttribute('open', '');
+    if (latest) {
+      const installation = page.locator('.download-card > details').first();
+      await installation.locator('summary').click();
+      await expect(installation).toHaveAttribute('open', '');
+    }
     for (const width of [390, 768]) {
       await page.setViewportSize({ width, height: 844 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
